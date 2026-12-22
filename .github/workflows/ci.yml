@@ -19,8 +19,13 @@ jobs:
   build:
     needs: [prefetch-deps]
     uses: softwaremill/github-actions-workflows/.github/workflows/build-scala-deps-cache.yml@main
-    # run on external PRs, but not on internal PRs since those will be run by push to branch
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    # run on 1) push, 2) external PRs, 3) steward & dependabot PRs
+    # do not run on other internal PRs since those will be run by push to branch
+    if: |
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      github.event.pull_request.user.login == 'softwaremill-ci' ||
+      github.event.pull_request.user.login == 'dependabot[bot]'
     with:
       java-opts: '-Xmx6G -Xss4M'
       sttp-native: 1
@@ -29,6 +34,8 @@ jobs:
   mima:
     needs: [prefetch-deps]
     uses: softwaremill/github-actions-workflows/.github/workflows/mima-deps-cache.yml@main
+    with:
+      java-opts: '-Xmx6G -Xss4M'
 
   save-deps-cache:
     needs: [build, mima]
@@ -41,7 +48,7 @@ jobs:
     if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v'))
     secrets: inherit
     with:
-      java-opts: "-Xmx4G -Xss4M"
+      java-opts: '-Xmx6G -Xss4M'
       sttp-native: 1
 
   label:
@@ -57,4 +64,12 @@ jobs:
     uses: softwaremill/github-actions-workflows/.github/workflows/auto-merge.yml@main
     secrets:
       # merges with the default GITHUB_TOKEN don't trigger the master build, which saves the dependencies cache
+      github-token: ${{ secrets.SOFTWAREMILL_CI_PR_TOKEN }}
+
+  auto-merge-dependabot:
+    # only for PRs by dependabot[bot], which labels them itself
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    needs: [ build, mima ]
+    uses: softwaremill/github-actions-workflows/.github/workflows/auto-merge.yml@main
+    secrets:
       github-token: ${{ secrets.SOFTWAREMILL_CI_PR_TOKEN }}
