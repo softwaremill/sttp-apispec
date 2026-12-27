@@ -9,10 +9,20 @@ class SchemaTest extends AnyFunSuite {
     assert(schema.nullable.nullable == schema.nullable) // idempotency
   }
 
+  test("nullable empty schema") {
+    assert(Schema.Empty.nullable == Schema.Empty)
+    assert(Schema.Empty.nullable.nullable == Schema.Empty.nullable) // idempotency
+  }
+
   test("nullable without type") {
-    val schema = Schema()
+    val schema = Schema(`const` = Some(ExampleSingleValue("a")))
     assert(schema.nullable == Schema(anyOf = List(schema, Schema.Null)))
     assert(schema.nullable.nullable == schema.nullable) // idempotency
+  }
+
+  test("nullable nothing") {
+    assert(Schema.Nothing.nullable == Schema(anyOf = List(Schema.Nothing, Schema.Null)))
+    assert(Schema.Nothing.nullable.nullable == Schema.Nothing.nullable) // idempotency
   }
 
   test("nullable with anyOf") {
